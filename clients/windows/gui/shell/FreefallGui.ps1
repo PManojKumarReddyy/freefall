@@ -162,9 +162,10 @@ function Invoke-FreefallTask {
     param(
         [string]$ClientExe,
         [string]$Text,
-        [ValidateSet('dry-run', 'background', 'guide')]
+        [ValidateSet('dry-run', 'background', 'guide', 'drive')]
         [string]$Mode = 'dry-run',
-        [string]$PrivateApp = ''
+        [string]$PrivateApp = '',
+        [string]$ConsentUi = ''
     )
     if (-not $Text) { return }
     $args = @('--yes', '--mode', $Mode, '--text', $Text)
@@ -179,6 +180,18 @@ function Invoke-FreefallTask {
             return
         }
         $args += @('--private', $PrivateApp)
+    }
+    if ($Mode -eq 'drive') {
+        if (-not $ConsentUi) {
+            [System.Windows.Forms.MessageBox]::Show(
+                "Drive mode needs the consent UI helper path.",
+                "Freefall",
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Information
+            ) | Out-Null
+            return
+        }
+        $args += @('--consent-ui', $ConsentUi)
     }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $ClientExe
@@ -311,6 +324,60 @@ function Start-FreefallGuiShell {
             $t = $form.Tag
             Invoke-FreefallTask -ClientExe $client -Text ([string]$t.text) -Mode 'background' -PrivateApp ([string]$t.app)
         }
+    }
+
+    $consentDir = Join-Path $PSScriptRoot '..\consent'
+    $consentDlg = Join-Path $consentDir 'ConsentDialog.ps1'
+    $confirmPill = Join-Path $consentDir 'ConfirmPill.ps1'
+
+    Add-MenuItem "Drive task (full screen)..." {
+        if (-not (Test-Path $consentDlg)) {
+            [System.Windows.Forms.MessageBox]::Show(
+                "Consent dialog missing at $consentDlg",
+                "Freefall",
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Error
+            ) | Out-Null
+            return
+        }
+        $form = New-Object System.Windows.Forms.Form
+        $form.Text = "Freefall drive"
+        $form.Width = 480
+        $form.Height = 160
+        $form.StartPosition = 'CenterScreen'
+        $box = New-Object System.Windows.Forms.TextBox
+        $box.Dock = 'Top'
+        $box.Height = 60
+        $box.Multiline = $true
+        $ok = New-Object System.Windows.Forms.Button
+        $ok.Text = "Continue to disclosure"
+        $ok.Dock = 'Bottom'
+        $ok.add_Click({
+            $form.Tag = $box.Text
+            $form.DialogResult = [System.Windows.Forms.DialogResult]::OK
+            $form.Close()
+        })
+        $form.Controls.Add($ok)
+        $form.Controls.Add($box)
+        if ($form.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK -or -not $form.Tag) {
+            return
+        }
+        $token = $env:FREEFALL_OWNER_TOKEN
+        $p = Start-Process -FilePath powershell.exe -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $consentDlg,
+            '-OwnerToken', "$(if ($token) { $token } else { '' })"
+        ) -PassThru -Wait -WindowStyle Normal
+        if ($p.ExitCode -ne 0) {
+            [System.Windows.Forms.MessageBox]::Show(
+                "Drive cancelled: disclosure declined.",
+                "Freefall",
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Information
+            ) | Out-Null
+            return
+        }
+        $env:FREEFALL_CONFIRM_UI = $confirmPill
+        Invoke-FreefallTask -ClientExe $client -Text ([string]$form.Tag) -Mode 'drive' -ConsentUi $consentDlg
     }
 
     Add-MenuItem "Open Freefall root folder" {

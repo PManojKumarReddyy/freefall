@@ -85,6 +85,36 @@ fn another_freefall(error: String) -> String {
 /// Drains the user's input since the last call (the OS monitor).
 pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
+/// Ask `FREEFALL_CONFIRM_UI` (PowerShell or other helper). Exit 0 = approve.
+fn ask_confirm_ui(summary: &str) -> bool {
+    let Some(helper) = std::env::var_os("FREEFALL_CONFIRM_UI") else {
+        return false;
+    };
+    let helper = std::path::PathBuf::from(helper);
+    if !helper.exists() {
+        return false;
+    }
+    let status = if helper
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("ps1"))
+    {
+        std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                &helper.to_string_lossy(),
+                summary,
+            ])
+            .status()
+    } else {
+        std::process::Command::new(&helper).arg(summary).status()
+    };
+    matches!(status, Ok(s) if s.success())
+}
+
 const KEEP_FRAMES: usize = 16;
 const KEEP_TABLES: usize = 8;
 
@@ -427,7 +457,11 @@ impl<T: Transport> Client<T> {
                 self.run_queue()?;
             }
             BrainEvent::ConfirmRequest(r) => {
-                let approved = self.cfg.confirm == ConfirmPolicy::Approve && !self.stopped;
+                let approved = match self.cfg.confirm {
+                    ConfirmPolicy::Approve => !self.stopped,
+                    ConfirmPolicy::Deny => false,
+                    ConfirmPolicy::AskUi => !self.stopped && ask_confirm_ui(&r.summary),
+                };
                 self.log.push(format!("confirm {:?}: {}", approved, r.summary));
                 self.send(
                     ev::CONFIRM_REPLY,
