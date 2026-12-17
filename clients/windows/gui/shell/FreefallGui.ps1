@@ -14,6 +14,10 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
+# Process started by this shell (cmd wrapper). Null when we attached to an existing brain.
+$script:OwnedBrainProcess = $null
+$script:BrainWatch = $null
+
 function Resolve-FreefallRoot {
     if ($env:FREEFALL_ROOT -and (Test-Path (Join-Path $env:FREEFALL_ROOT 'bin\freefall-windows.exe'))) {
         return (Resolve-Path $env:FREEFALL_ROOT).Path
@@ -47,6 +51,22 @@ function Test-BrainReady {
     param([string]$ClientExe)
     $p = Start-Process -FilePath $ClientExe -ArgumentList '--fake' -PassThru -WindowStyle Hidden -Wait
     return $p.ExitCode
+}
+
+function Stop-OwnedBrain {
+    if ($null -eq $script:OwnedBrainProcess) { return }
+    try {
+        if (-not $script:OwnedBrainProcess.HasExited) {
+            # /T covers freefall-brain.cmd and the python -m freefall.cli serve child.
+            Start-Process -FilePath "$env:SystemRoot\System32\taskkill.exe" -ArgumentList @(
+                '/F', '/T', '/PID', "$($script:OwnedBrainProcess.Id)"
+            ) -Wait -WindowStyle Hidden | Out-Null
+        }
+    } catch {
+        # Best-effort teardown; port check below is the gate.
+    }
+    try { $script:OwnedBrainProcess.Dispose() } catch { }
+    $script:OwnedBrainProcess = $null
 }
 
 function Ensure-Brain {
@@ -122,7 +142,8 @@ function Ensure-Brain {
     if ($sttArgs.Count -gt 0) {
         $argLine = ($sttArgs + '--only-named-hosted') -join ' '
     }
-    Start-Process -FilePath $brainCmd -ArgumentList $argLine -WorkingDirectory $Root -WindowStyle Minimized
+    Stop-OwnedBrain
+    $script:OwnedBrainProcess = Start-Process -FilePath $brainCmd -ArgumentList $argLine -WorkingDirectory $Root -WindowStyle Minimized -PassThru
 
     for ($i = 0; $i -lt 60; $i++) {
         Start-Sleep -Seconds 1
@@ -131,8 +152,12 @@ function Ensure-Brain {
             Write-Host "brain verified"
             return $true
         }
-        if ($c -eq 3) { return $false }
+        if ($c -eq 3) {
+            Stop-OwnedBrain
+            return $false
+        }
     }
+    Stop-OwnedBrain
     [System.Windows.Forms.MessageBox]::Show(
         "The brain did not answer within a minute. Check the Freefall brain window.",
         "Freefall",
@@ -254,7 +279,8 @@ function Start-FreefallGuiShell {
 
     function Add-MenuItem([string]$text, [scriptblock]$action) {
         $item = New-Object System.Windows.Forms.ToolStripMenuItem $text
-        $item.add_Click({ & $action }) | Out-Null
+        # Capture $action now; without GetNewClosure StrictMode throws on every click.
+        $item.add_Click({ & $action }.GetNewClosure()) | Out-Null
         [void]$menu.Items.Add($item)
     }
 
@@ -424,12 +450,59 @@ function Start-FreefallGuiShell {
     [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 
     Add-MenuItem "Quit Freefall shell" {
+        if ($null -ne $script:BrainWatch) {
+            $script:BrainWatch.Stop()
+            $script:BrainWatch.Dispose()
+            $script:BrainWatch = $null
+        }
+        Stop-OwnedBrain
         $notify.Visible = $false
         $notify.Dispose()
         [System.Windows.Forms.Application]::Exit()
     }
 
     $notify.ContextMenuStrip = $menu
+
+    # Restart a dead owned brain; surface a foreign owner without blocking the tray.
+    $script:BrainWatch = New-Object System.Windows.Forms.Timer
+    $script:BrainWatch.Interval = 5000
+    $script:BrainWatch.add_Tick({
+        $code = Test-BrainReady -ClientExe $client
+        if ($code -eq 0) { return }
+        if ($code -eq 3) {
+            $notify.ShowBalloonTip(
+                5000,
+                "Freefall",
+                "Another Freefall owns the brain on this port. Tasks will fail until you close it.",
+                [System.Windows.Forms.ToolTipIcon]::Warning
+            )
+            return
+        }
+        if ($code -ne 1) { return }
+        $script:OwnedBrainProcess = $null
+        if ($null -ne $script:BrainWatch) { $script:BrainWatch.Stop() }
+        try {
+            if (Ensure-Brain -Root $root -ClientExe $client) {
+                $notify.ShowBalloonTip(
+                    3000,
+                    "Freefall",
+                    "Brain was restarted after it stopped.",
+                    [System.Windows.Forms.ToolTipIcon]::Info
+                )
+            } else {
+                $notify.ShowBalloonTip(
+                    5000,
+                    "Freefall",
+                    "Brain stopped and could not be restarted. Quit and start the shell again.",
+                    [System.Windows.Forms.ToolTipIcon]::Error
+                )
+            }
+        } finally {
+            if ($null -ne $script:BrainWatch) { $script:BrainWatch.Start() }
+        }
+    }.GetNewClosure()) | Out-Null
+    $script:BrainWatch.Start()
+
     $notify.ShowBalloonTip(
         3000,
         "Freefall",
@@ -438,6 +511,12 @@ function Start-FreefallGuiShell {
     )
 
     [System.Windows.Forms.Application]::Run()
+    if ($null -ne $script:BrainWatch) {
+        $script:BrainWatch.Stop()
+        $script:BrainWatch.Dispose()
+        $script:BrainWatch = $null
+    }
+    Stop-OwnedBrain
     $notify.Visible = $false
     $notify.Dispose()
     return 0
