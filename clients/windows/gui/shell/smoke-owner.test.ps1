@@ -1,5 +1,5 @@
-# WIN-SHEL smoke: owner token handshake and brain verified (no tray loop).
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File smoke-owner.ps1
+# WIN-SHEL smoke: owner token handshake, brain verified, owned brain stopped (rerunnable).
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File smoke-owner.test.ps1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -29,7 +29,15 @@ if (-not $env:FREEFALL_OWNER_TOKEN) {
 $fake = Test-BrainReady -ClientExe $client
 if ($fake -ne 0) {
     Write-Error "post-verify --fake exited $fake"
+    Stop-OwnedBrain
     exit 1
 }
-Write-Host ("smoke-owner ok ms={0} token_len={1}" -f $sw.ElapsedMilliseconds, $env:FREEFALL_OWNER_TOKEN.Length)
+Stop-OwnedBrain
+Start-Sleep -Milliseconds 500
+$after = Test-BrainReady -ClientExe $client
+if ($after -eq 0 -or $after -eq 3) {
+    Write-Error "Stop-OwnedBrain left a brain answering --fake with exit $after"
+    exit 1
+}
+Write-Host ("smoke-owner ok ms={0} token_len={1} brain_stopped={2}" -f $sw.ElapsedMilliseconds, $env:FREEFALL_OWNER_TOKEN.Length, $after)
 exit 0
