@@ -244,6 +244,11 @@ foreach ($Launcher in @("freefall-gui.cmd", "freefall.cmd", "freefall-brain.cmd"
   if (-not (Test-Ascii $Text)) { throw "$Launcher must be ASCII" }
   [IO.File]::WriteAllText((Join-Path $Stage $Launcher), ($Text -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
 }
+# WIN-PKG: GUI shell scripts for freefall-gui.cmd (NotifyIcon tray + consent/settings).
+$GuiSrc = Join-Path $Root "clients\windows\gui"
+$GuiDst = Join-Path $Stage "gui"
+if (-not (Test-Path -LiteralPath $GuiSrc)) { throw "GUI sources missing at $GuiSrc" }
+Copy-Item -LiteralPath $GuiSrc -Destination $GuiDst -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination (Join-Path $Stage "LICENSE.txt")
 # The installer's license page needs RTF: the LICENSE text, escaped, one
 # paragraph per line.
