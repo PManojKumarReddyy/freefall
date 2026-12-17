@@ -397,6 +397,16 @@ function Start-FreefallGuiShell {
         Invoke-FreefallTask -ClientExe $client -Text ([string]$form.Tag) -Mode 'drive' -ConsentUi $consentDlg
     }
 
+    Add-MenuItem "Guide overlay show" {
+        $ov = Join-Path $PSScriptRoot '..\overlay\GuideOverlay.ps1'
+        Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$ov,'-Action','show') -Wait
+    }
+
+    Add-MenuItem "Guide overlay hide" {
+        $ov = Join-Path $PSScriptRoot '..\overlay\GuideOverlay.ps1'
+        Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$ov,'-Action','hide') -Wait
+    }
+
     Add-MenuItem "Live voice start" {
         $live = Join-Path $PSScriptRoot '..\live\LiveSession.ps1'
         Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$live,'-Action','start') -Wait
@@ -526,4 +536,5 @@ function Start-FreefallGuiShell {
 if ($MyInvocation.InvocationName -ne '.') {
     exit (Start-FreefallGuiShell)
 }
+
 
