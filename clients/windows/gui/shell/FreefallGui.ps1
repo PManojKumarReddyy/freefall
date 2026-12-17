@@ -253,6 +253,14 @@ function Start-FreefallGuiShell {
         return 1
     }
 
+    $onboard = Join-Path $PSScriptRoot '..\onboarding\Onboarding.ps1'
+    $onboardMarker = Join-Path $env:USERPROFILE '.freefall\windows-onboarded.json'
+    if ((Test-Path $onboard) -and -not (Test-Path $onboardMarker)) {
+        Start-Process -FilePath powershell.exe -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $onboard
+        ) -Wait -WindowStyle Normal | Out-Null
+    }
+
     $notify = New-Object System.Windows.Forms.NotifyIcon
     $notify.Text = "Freefall"
     $notify.Visible = $true
@@ -378,6 +386,22 @@ function Start-FreefallGuiShell {
         }
         $env:FREEFALL_CONFIRM_UI = $confirmPill
         Invoke-FreefallTask -ClientExe $client -Text ([string]$form.Tag) -Mode 'drive' -ConsentUi $consentDlg
+    }
+
+    Add-MenuItem "Settings..." {
+        $settings = Join-Path $PSScriptRoot '..\settings\SettingsForm.ps1'
+        if (-not (Test-Path $settings)) {
+            [System.Windows.Forms.MessageBox]::Show(
+                "Settings form missing at $settings",
+                "Freefall",
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Error
+            ) | Out-Null
+            return
+        }
+        Start-Process -FilePath powershell.exe -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $settings
+        ) -Wait -WindowStyle Normal | Out-Null
     }
 
     Add-MenuItem "Open Freefall root folder" {
