@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Build the Freefall MSI for Windows x64: the client and the bundled brain.
 
@@ -239,7 +239,7 @@ if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
 # new program ships. Written with CRLF line ends: cmd can miss a `goto` label
 # in a file with LF only, whatever the checkout's line ends are.
 function Test-Ascii([string] $Text) { -not @($Text.ToCharArray() | Where-Object { [int] $_ -gt 127 }) }
-foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd")) {
+foreach ($Launcher in @("freefall-gui.cmd", "freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd")) {
   $Text = [IO.File]::ReadAllText((Join-Path $Here $Launcher))
   if (-not (Test-Ascii $Text)) { throw "$Launcher must be ASCII" }
   [IO.File]::WriteAllText((Join-Path $Stage $Launcher), ($Text -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
@@ -312,3 +312,4 @@ $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Msi).Hash
 Write-Host "built $Msi"
 Write-Host "sha256 $Hash"
 Write-Host "Not signed and not published. Install for a test with: msiexec /i `"$Msi`""
+

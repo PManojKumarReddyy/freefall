@@ -1,4 +1,4 @@
-# Freefall for Windows
+﻿# Freefall for Windows
 
 The Windows client: the shared Rust core (`../core`) plus real Windows
 backends. One binary, `freefall-windows`, talks to the brain over the loopback
@@ -180,7 +180,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
 - **What a user sees.** The installer shows the license, its progress and a
   last page that says where Freefall was installed and that it is in the
   Start menu (WiX's UI extension, pinned to the WiX version). The Start menu
-  entry "Freefall" (all users) runs `freefall.cmd`. It first says that the
+  entry "Freefall" (all users) runs `freefall-gui.cmd` (GUI shell; `freefall.cmd` remains for the dry-run CLI loop). It first says that the
   Windows preview plans each task and shows what it would do, and does not
   click or type yet. It starts the brain in its own minimized window through
   `freefall-brain.cmd`, unless a brain already answers. It waits up to a
@@ -265,3 +265,4 @@ on every pull request, with Python 3.13 as the host.
 ```
 pwsh clients/windows/packaging/build-msi.ps1 -HostPython python
 ```
+
