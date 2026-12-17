@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Build the Freefall MSI for Windows x64: the client and the bundled brain.
 
@@ -239,11 +239,16 @@ if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
 # new program ships. Written with CRLF line ends: cmd can miss a `goto` label
 # in a file with LF only, whatever the checkout's line ends are.
 function Test-Ascii([string] $Text) { -not @($Text.ToCharArray() | Where-Object { [int] $_ -gt 127 }) }
-foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd")) {
+foreach ($Launcher in @("freefall-gui.cmd", "freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd")) {
   $Text = [IO.File]::ReadAllText((Join-Path $Here $Launcher))
   if (-not (Test-Ascii $Text)) { throw "$Launcher must be ASCII" }
   [IO.File]::WriteAllText((Join-Path $Stage $Launcher), ($Text -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
 }
+# WIN-PKG: GUI shell scripts for freefall-gui.cmd (NotifyIcon tray + consent/settings).
+$GuiSrc = Join-Path $Root "clients\windows\gui"
+$GuiDst = Join-Path $Stage "gui"
+if (-not (Test-Path -LiteralPath $GuiSrc)) { throw "GUI sources missing at $GuiSrc" }
+Copy-Item -LiteralPath $GuiSrc -Destination $GuiDst -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination (Join-Path $Stage "LICENSE.txt")
 # The installer's license page needs RTF: the LICENSE text, escaped, one
 # paragraph per line.
@@ -312,3 +317,4 @@ $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Msi).Hash
 Write-Host "built $Msi"
 Write-Host "sha256 $Hash"
 Write-Host "Not signed and not published. Install for a test with: msiexec /i `"$Msi`""
+
