@@ -227,7 +227,7 @@ pub fn run_with_output(
                 .filter(|p| p.exists())
                 .unwrap_or_else(|| std::path::PathBuf::from(path));
             // SAFETY: process-local env for this client run only.
-            std::env::set_var("FREEFALL_CONFIRM_UI", confirm);
+            unsafe { std::env::set_var("FREEFALL_CONFIRM_UI", confirm) };
         }
     }
     if let Some(name) = &a.private {
