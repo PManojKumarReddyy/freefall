@@ -1,4 +1,4 @@
-//! Freefall client for Windows.
+﻿//! Freefall client for Windows.
 //!
 //! The session, protocol, safety and privacy rules come from
 //! `freefall-client-core`. This crate adds the Windows backends:
@@ -21,6 +21,7 @@
 //! (checked from a Mac with `make check-windows`).
 
 pub mod audio;
+pub mod overlay_ipc;
 pub mod background;
 pub mod brain;
 pub mod frame;
@@ -204,3 +205,4 @@ mod tests {
         );
     }
 }
+
