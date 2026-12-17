@@ -125,10 +125,19 @@ function Ensure-Brain {
     $env:FREEFALL_OWNER_BRAIN = 'ws://127.0.0.1:8765/v1/session'
 
     $sttArgs = @()
-    if ($env:FREEFALL_STT) {
-        $sttArgs += @('--stt', $env:FREEFALL_STT)
+    # Settings may name STT; env FREEFALL_STT wins. Without a named STT, --only-named-hosted keeps PTT off.
+    $sttName = $env:FREEFALL_STT
+    if (-not $sttName) {
+        $settingsPath = Join-Path $env:USERPROFILE '.freefall\windows-settings.json'
+        if (Test-Path $settingsPath) {
+            try {
+                $sttName = (Get-Content -Raw $settingsPath | ConvertFrom-Json).stt
+            } catch { $sttName = $null }
+        }
     }
-    # Name only hosted services the user configured; keeps PTT off until STT is set.
+    if ($sttName) {
+        $sttArgs += @('--stt', [string]$sttName)
+    }
     $argLine = '--only-named-hosted'
     if ($sttArgs.Count -gt 0) {
         $argLine = ($sttArgs + '--only-named-hosted') -join ' '
@@ -386,6 +395,26 @@ function Start-FreefallGuiShell {
         }
         $env:FREEFALL_CONFIRM_UI = $confirmPill
         Invoke-FreefallTask -ClientExe $client -Text ([string]$form.Tag) -Mode 'drive' -ConsentUi $consentDlg
+    }
+
+    Add-MenuItem "Push to talk..." {
+        $ptt = Join-Path $PSScriptRoot '..\voice\ptt\PttHold.ps1'
+        if (-not (Test-Path $ptt)) {
+            [System.Windows.Forms.MessageBox]::Show(
+                "PTT helper missing at $ptt",
+                "Freefall",
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Error
+            ) | Out-Null
+            return
+        }
+        $wav = & powershell -NoProfile -ExecutionPolicy Bypass -File $ptt
+        [System.Windows.Forms.MessageBox]::Show(
+            "Recorded utterance saved.`r`n$wav`r`nWire to brain STT when FREEFALL_STT is set (named engine).",
+            "Freefall PTT",
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Information
+        ) | Out-Null
     }
 
     Add-MenuItem "Settings..." {
