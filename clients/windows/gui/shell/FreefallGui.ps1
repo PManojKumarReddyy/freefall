@@ -1,4 +1,4 @@
-# Freefall Windows GUI shell (WIN-SHEL).
+﻿# Freefall Windows GUI shell (WIN-SHEL).
 # Per-user tray using WinForms NotifyIcon. No admin. No VS Build Tools.
 # Starts the bundled brain with an owner token, then runs freefall-windows.exe.
 #
@@ -371,6 +371,16 @@ function Start-FreefallGuiShell {
         Invoke-FreefallTask -ClientExe $client -Text ([string]$form.Tag) -Mode 'drive' -ConsentUi $consentDlg
     }
 
+    Add-MenuItem "Live voice start" {
+        $live = Join-Path $PSScriptRoot '..\live\LiveSession.ps1'
+        Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$live,'-Action','start') -Wait
+    }
+
+    Add-MenuItem "Live voice stop" {
+        $live = Join-Path $PSScriptRoot '..\live\LiveSession.ps1'
+        Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$live,'-Action','stop') -Wait
+    }
+
     Add-MenuItem "Push to talk..." {
         $ptt = Join-Path $PSScriptRoot '..\voice\ptt\PttHold.ps1'
         if (-not (Test-Path $ptt)) {
@@ -437,3 +447,4 @@ function Start-FreefallGuiShell {
 if ($MyInvocation.InvocationName -ne '.') {
     exit (Start-FreefallGuiShell)
 }
+
