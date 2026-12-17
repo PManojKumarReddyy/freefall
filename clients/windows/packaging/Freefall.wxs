@@ -1,10 +1,10 @@
-<!--
+﻿<!--
   Freefall for Windows: the client binary and the bundled brain (python.org's
   signed embeddable CPython with the brain and its pinned dependencies). WiX
   Toolset 5 and its UI extension, built by build-msi.ps1, which stages the
   files and passes the three variables below.
   Per-machine install into Program Files; bin\ goes on PATH. A Start menu
-  entry "Freefall" runs freefall.cmd, which starts the brain and asks for
+  entry "Freefall" runs freefall-gui.cmd (GUI shell; freefall.cmd remains for CLI), which starts the brain and asks for
   tasks. The installer shows the license, progress, and a last page that says
   where Freefall went and how to start it. Apps and features lists it.
 
@@ -51,7 +51,7 @@
         <Shortcut Id="FreefallStart"
                   Name="Freefall"
                   Description="Start the Freefall brain and give it tasks"
-                  Target="[INSTALLFOLDER]freefall.cmd"
+                  Target="[INSTALLFOLDER]freefall-gui.cmd"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Freefall" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -73,3 +73,4 @@
                  Sequence="ui" />
   </Package>
 </Wix>
+

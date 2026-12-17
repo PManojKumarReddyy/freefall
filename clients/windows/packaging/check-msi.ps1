@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Install the built Freefall MSI, check what a user sees, then remove it.
 
@@ -7,7 +7,7 @@
   installs the MSI silently and checks:
   - Apps and features lists Freefall (an uninstall entry named Freefall, with
     its version and the uninstall command);
-  - the Start menu entry "Freefall" points at freefall.cmd in the install folder;
+  - the Start menu entry "Freefall" points at freefall-gui.cmd in the install folder;
   - the installed files are there, and the installed brain imports, with the
     parts of pywin32 that mcp uses;
   - bin\ is on the machine PATH, and freefall-brain.cmd and freefall-windows.exe
@@ -65,7 +65,7 @@ if ($Entry.Publisher -ne "Freefall") { throw "Apps and features: publisher '$($E
 if (-not ($Entry.UninstallString -match "MsiExec\.exe")) { throw "Apps and features: no uninstall command ($($Entry.UninstallString))" }
 Write-Host "Apps and features: $($Entry.DisplayName) $($Entry.DisplayVersion)"
 
-foreach ($f in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd", "bin\freefall-windows.exe", "brain\python\python.exe", "LICENSE.txt")) {
+foreach ($f in @("freefall-gui.cmd", "freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd", "bin\freefall-windows.exe", "brain\python\python.exe", "LICENSE.txt")) {
   if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $f))) { throw "missing after install: $f" }
 }
 
@@ -107,7 +107,7 @@ if ($Launcher -match "[^\r]`n") { throw "freefall.cmd was installed with LF-only
 
 if (-not (Test-Path -LiteralPath $Shortcut)) { throw "no Start menu entry at $Shortcut" }
 $Link = (New-Object -ComObject WScript.Shell).CreateShortcut($Shortcut)
-$Want = Join-Path $InstallDir "freefall.cmd"
+$Want = Join-Path $InstallDir "freefall-gui.cmd"
 if ($Link.TargetPath -ne $Want) { throw "the Start menu entry points at '$($Link.TargetPath)', expected '$Want'" }
 Write-Host "Start menu: Freefall -> $($Link.TargetPath)"
 
@@ -122,3 +122,4 @@ if (Test-Path -LiteralPath $Shortcut) { throw "the Start menu entry is still the
 if (Test-Path -LiteralPath $InstallDir) { throw "$InstallDir is still there after uninstall" }
 if ((Get-MachinePathEntries) -contains $BinDir) { throw "machine PATH still has $BinDir after uninstall" }
 Write-Host "install check: PASS"
+
